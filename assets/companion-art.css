@@ -18,13 +18,18 @@
     background-image: url('/art-moogle-chocobo.webp');
 }
 
-.mainmenu-button .mainmenu-illustration:is(.img-banner-Lid, .img-banner-Lasswell, .img-banner-Sakura) {
+.mainmenu-button .mainmenu-illustration:is(.img-banner-Lid, .img-banner-Lasswell, .img-banner-Sakura, .img-banner-Rain) {
     width: 160px;
     height: 86px;
     bottom: 24px;
     left: 0;
     background-position: center bottom;
     background-size: contain;
+}
+
+.mainmenu-button.recovery-tile .mainmenu-illustration.img-banner-Rain {
+    width: 150px;
+    background-image: url('/art-rain.webp');
 }
 
 .mainmenu-button.recovery-tile .mainmenu-title {
