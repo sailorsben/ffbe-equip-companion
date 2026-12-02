@@ -1,0 +1,33 @@
+/* Keep the legacy banner and navigation sizes. Only the illustrations change. */
+.mainmenu-button .mainmenu-illustration.img-banner-Lid,
+#header.headerLid .bannerPicturePerson {
+    background-image: url('/art-lid-mechabo.webp');
+}
+
+.mainmenu-button .mainmenu-illustration.img-banner-Lasswell,
+#header.headerLasswell .bannerPicturePerson {
+    background-image: url('/art-lasswell.webp');
+}
+
+.mainmenu-button .mainmenu-illustration.img-banner-Sakura,
+#header.headerSakura .bannerPicturePerson {
+    background-image: url('/art-sakura.webp');
+}
+
+#header.headerMogChocobo .bannerPicturePerson {
+    background-image: url('/art-moogle-chocobo.webp');
+}
+
+.mainmenu-button .mainmenu-illustration:is(.img-banner-Lid, .img-banner-Lasswell, .img-banner-Sakura) {
+    width: 160px;
+    height: 86px;
+    bottom: 24px;
+    left: 0;
+    background-position: center bottom;
+    background-size: contain;
+}
+
+.mainmenu-button.recovery-tile .mainmenu-title {
+    font-size: 21px;
+    white-space: nowrap;
+}

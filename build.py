@@ -106,6 +106,7 @@ def adapt_html(stage):
         html = re.sub(r"\s*<!-- Google tag \(gtag\.js\) -->\s*<script[^>]*>.*?</script>\s*<script>.*?</script>", "", html, flags=re.S)
         html = re.sub(r'\s*<script src="googleAnalytics\.js"></script>', "", html)
         if PAGES[page]:
+            html = replace_once(html, '</head>', '    <link rel="stylesheet" href="/companion-art.css">\n    </head>')
             html = replace_between(html, '<div id="inventoryDiv"', '<div class="navigationMenu">', '</div>\n            ')
             html = replace_between(html, '<div class="navigationMenu">', '<div class="headerTopButtons">', navigation(page))
         if page == "homepage.html":
@@ -113,7 +114,7 @@ def adapt_html(stage):
             outer = html.rfind('<div class="mainmenu-content-line">', 0, start)
             end = html.index('<div class="layer-1 img-homepage-background-1">', start)
             html = html[:outer] + '''<div class="mainmenu-content-line">
-                        <a class="mainmenu-button img-homepage-button" href="/recover/">
+                        <a class="mainmenu-button img-homepage-button recovery-tile" href="/recover/">
                             <div class="mainmenu-title">Recover my saves</div>
                             <i class="mainmenu-illustration img img-banner-Rain"></i>
                         </a>
