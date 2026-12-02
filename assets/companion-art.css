@@ -21,18 +21,46 @@
 .mainmenu-button .mainmenu-illustration:is(.img-banner-Lid, .img-banner-Lasswell, .img-banner-Sakura, .img-banner-Rain) {
     width: 160px;
     height: 86px;
-    bottom: 24px;
+    bottom: 25px;
     left: 0;
     background-position: center bottom;
     background-size: contain;
+    /* Follow the lower-left bevel while leaving the top of the portrait free. */
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 39px 100%, 24px calc(100% - 23px), 0 calc(100% - 23px));
 }
 
 .mainmenu-button.recovery-tile .mainmenu-illustration.img-banner-Rain {
-    width: 150px;
+    width: 144px;
     background-image: url('/art-rain.webp');
 }
 
 .mainmenu-button.recovery-tile .mainmenu-title {
-    font-size: 21px;
+    left: 150px;
+    right: 45px;
+    font-size: 18px;
     white-space: nowrap;
+}
+
+@media (min-width: 1400px) {
+    .mainmenu {
+        --menu-button-scale: 1.22;
+    }
+
+    .mainmenu .mainmenu-button {
+        transform: scale(var(--menu-button-scale));
+    }
+
+    .mainmenu .mainmenu-button:hover {
+        transform: scale(calc(var(--menu-button-scale) + 0.1));
+    }
+
+    .mainmenu .mainmenu-message-kuppo {
+        left: max(62%, calc(50% + 230px));
+    }
+}
+
+@media (min-width: 1650px) {
+    .mainmenu {
+        --menu-button-scale: 1.35;
+    }
 }

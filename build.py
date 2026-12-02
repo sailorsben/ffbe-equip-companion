@@ -72,18 +72,34 @@ def copy_legacy(stage):
 
 
 def navigation(page):
+    recovery = page == "/recover/"
+    active_label = "Recover my saves" if recovery else PAGES[page]
     entries = [("/" if name == "homepage.html" else name, label)
                for name, label in PAGES.items() if label]
     entries += [("/recover/", "Recover my saves"), ("https://ffresonancecodex.com/", "Resonance Codex")]
     desktop = []
     mobile = []
     for href, label in entries:
-        active = label == PAGES[page]
+        if recovery and href.endswith(".html"):
+            href = f"/{href}"
+        active = label == active_label
         attrs = f'href="{href}"'
-        if href == "/" or href.endswith(".html"):
+        if not recovery and (href == "/" or href.endswith(".html")):
             attrs += f' data-internal-link="{href}"'
+        if active and recovery:
+            attrs += ' aria-current="page"'
         desktop.append(f'<a class="{"active" if active else ""}" {attrs}>{label}</a>')
         mobile.append(f'<li class="{"active" if active else ""}"><a {attrs}>{label}</a></li>')
+    if recovery:
+        return f'''<nav class="navigationMenu" aria-label="Site navigation">
+                <div class="desktop">{' '.join(desktop)}</div>
+                <details class="mobile">
+                    <summary class="menuLogo" aria-label="Site menu">
+                        <span class="glyphicon glyphicon-chevron-down" aria-hidden="true"></span>
+                    </summary>
+                    <ul class="dropdown-menu">{' '.join(mobile)}</ul>
+                </details>
+            </nav>'''
     return f'''<div class="navigationMenu">
                 <div class="desktop">
                     <div class="menuLogo" onclick="window.location.href='/'" title="Return to homepage"></div>
@@ -110,6 +126,7 @@ def adapt_html(stage):
             html = replace_between(html, '<div id="inventoryDiv"', '<div class="navigationMenu">', '</div>\n            ')
             html = replace_between(html, '<div class="navigationMenu">', '<div class="headerTopButtons">', navigation(page))
         if page == "homepage.html":
+            html = replace_once(html, 'Find the best equipments for your units', 'Find the best equipment for your units')
             start = html.index('<div class="mainmenu-button img-homepage-button" data-internal-link="inventory.html">')
             outer = html.rfind('<div class="mainmenu-content-line">', 0, start)
             end = html.index('<div class="layer-1 img-homepage-background-1">', start)
@@ -204,12 +221,40 @@ def write_skills(stage):
 def copy_recovery(stage):
     folder = stage / "recover"
     folder.mkdir()
-    for name in ("index.html", "privacy.html", "style.css", "app.mjs", "config.mjs", "drive.mjs", "vendor/LICENSE", "vendor/esm/browser.mjs"):
+    for name in ("app.mjs", "config.mjs", "drive.mjs", "vendor/LICENSE", "vendor/esm/browser.mjs"):
         target = folder / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(RECOVERY / name, target)
-    page = folder / "index.html"
-    page.write_text(replace_once(page.read_text(encoding="utf-8"), '<footer>', '<footer>\n      <a href="/">FFBE Equip Next</a>'), encoding="utf-8")
+    app = folder / "app.mjs"
+    app.write_text(replace_once(app.read_text(encoding="utf-8"), 'button.type = "button";',
+                                'button.type = "button";\n    button.className = "btn btn-default btn-sm";'), encoding="utf-8")
+    template = (PROJECT / "recovery-page.html").read_text(encoding="utf-8")
+    template = replace_once(template, "<!-- navigation -->", navigation("/recover/"))
+    for page, title in (("index.html", "Recover My Saves"), ("privacy.html", "Recovery Privacy")):
+        source = (RECOVERY / page).read_text(encoding="utf-8")
+        section = re.search(r'<section\b.*?</section>', source, re.S)[0]
+        section = replace_once(section, 'class="panel"', 'class="panel panel-default"')
+        if page == "index.html":
+            section = replace_once(section, 'class="panel-header"', 'class="panel-heading"')
+            section = replace_once(section, 'id="drive-title"', 'class="panel-title" id="drive-title"')
+            section = replace_once(section, 'class="primary"', 'class="btn btn-primary"')
+            section = replace_once(section, 'id="download-all"', 'class="btn btn-primary btn-sm" id="download-all"')
+            section = replace_once(section, '</header>', '</header>\n      <div class="panel-body">')
+            intro = re.search(r'<h1>Recover My Saves</h1>\s*(<p>.*?</p>)', source)[1]
+        else:
+            intro = ""
+            section = section.replace(' sends no save files to the maintainer or to GitHub.', ' sends no save files to the maintainer or site host.')
+            section = section.replace('GitHub hosts the page', 'Cloudflare hosts the page')
+            section = section.replace('aria-label="Recovery privacy policy">', 'aria-label="Recovery privacy policy">\n      <div class="panel-body">')
+        section = replace_once(section, '</section>', '  </div>\n    </section>')
+        html = template.replace("<!-- title -->", title)
+        html = replace_once(html, "<!-- content -->", f"{intro}\n    {section}" if intro else section)
+        scripts = ('<script src="https://accounts.google.com/gsi/client" async></script>\n'
+                   '  <script src="./app.mjs" type="module"></script>') if page == "index.html" else ""
+        html = replace_once(html, "<!-- recovery scripts -->", scripts)
+        link = '<a class="buttonLink" href="./privacy.html">Privacy</a>' if page == "index.html" else '<a class="buttonLink" href="./">Back to Recover My Saves</a>'
+        html = replace_once(html, "<!-- recovery link -->", link)
+        (folder / page).write_text(html, encoding="utf-8")
 
 
 def verify_inputs():

@@ -1,0 +1,94 @@
+.recovery-page #header .headerTitle {
+    margin: 0;
+}
+
+.recovery-page #header .bannerPicturePerson {
+    background-image: url('/art-rain.webp');
+}
+
+.recovery-page .navigationMenu .menuLogo {
+    list-style: none;
+}
+
+.recovery-page .navigationMenu .menuLogo::-webkit-details-marker {
+    display: none;
+}
+
+.recovery-page .navigationMenu details[open] > .dropdown-menu {
+    display: block;
+}
+
+.recovery-content {
+    max-width: 860px;
+}
+
+.recovery-content .panel-heading,
+.recovery-content .results-header,
+.recovery-content .files li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+}
+
+.recovery-content .panel-heading,
+.recovery-content .results-header {
+    flex-wrap: wrap;
+}
+
+.recovery-content .panel-heading p {
+    margin: 5px 0 0;
+}
+
+.recovery-content .panel-body:has(> #status:empty + #results[hidden]) {
+    display: none;
+}
+
+.recovery-content #status:empty {
+    display: none;
+}
+
+.recovery-content #status[data-error] {
+    color: #a94442;
+}
+
+body.dark .recovery-content #status[data-error] {
+    color: #ffbdb9;
+}
+
+.recovery-content .results-header h3 {
+    margin: 0;
+    font-size: 16px;
+}
+
+.recovery-content .files {
+    padding: 0;
+    margin: 8px 0 0;
+}
+
+.recovery-content .files li {
+    padding: 8px 0;
+    border-top: 1px solid #ddd;
+}
+
+body.dark .recovery-content .files li {
+    border-color: #464545;
+}
+
+.recovery-content .files p {
+    margin: 0;
+}
+
+.recovery-content .file-title {
+    font-weight: 600;
+}
+
+.recovery-content .meta {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.recovery-page :focus-visible {
+    outline: 2px solid #2a9fd6;
+    outline-offset: 2px;
+}
