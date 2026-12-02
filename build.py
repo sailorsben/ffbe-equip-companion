@@ -191,8 +191,9 @@ def write_skills(stage):
         dest.mkdir()
         for index, bucket in enumerate(buckets):
             (dest / f"{index}.json").write_text(json.dumps(bucket, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        entries = list(units.items())
         for index in range(2):
-            search_data = {key: value for bucket in buckets[index::2] for key, value in bucket.items()}
+            search_data = dict(entries[index::2])
             (stage / region / f"unit-search-skills-{index}.json").write_text(
                 json.dumps(search_data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
             )
