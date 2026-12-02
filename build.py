@@ -1,0 +1,231 @@
+"""Package the browser-only FFBE Equip Next companion and its recovery page."""
+
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+
+PROJECT = Path(__file__).resolve().parent
+LEGACY = PROJECT.parent / "ffbeEquip"
+RECOVERY_REPO = PROJECT.parent / "ffbe-equip-recovery"
+RECOVERY = RECOVERY_REPO / "docs"
+OVERLAY = PROJECT / "legacy-overlay"
+LEGACY_COMMIT = "c326b4f7919757615bd1112f58819aafb4adc20b"
+RECOVERY_COMMIT = "3ea4df83d3dde38df07af97116e963806e4ff886"
+DESTINATION = PROJECT / "dist"
+PAGES = {
+    "homepage.html": "Home",
+    "builder.html": "Unit builder",
+    "unitSearch.html": "Unit search",
+    "encyclopedia.html": "Encyclopedia",
+    "builderHelp.html": None,
+    "algorithm.html": None,
+}
+CLIENT_ASSETS = {"css", "js", "png", "jpg", "jpeg", "gif", "svg", "ico", "woff", "woff2", "ttf", "eot", "otf", "webp"}
+PUBLIC_DATA = re.compile(
+    r"(?:changes|data(?:_[a-z]{2})?|dataVersion|defaultBuilderEspers|esperBoards|espers|"
+    r"itemEnchants|lastItemReleases|monsters|releasedUnits|unitSearch|"
+    r"units(?:_[a-z]{2})?|unitsWithPassives(?:_[a-z]{2})?|visionCards)\.json$"
+)
+
+
+def replace_once(text, old, new):
+    if text.count(old) != 1:
+        raise ValueError(f"Expected one legacy match for {old[:75]!r}")
+    return text.replace(old, new, 1)
+
+
+def replace_between(text, start, end, replacement):
+    offset = text.index(start)
+    limit = text.index(end, offset + len(start))
+    return text[:offset] + replacement + text[limit:]
+
+
+def public_source(path):
+    if path.parts[0] in ("GL", "JP"):
+        return len(path.parts) == 2 and bool(PUBLIC_DATA.fullmatch(path.name))
+    if path.parts[0] in ("img", "css-img", "lib", "builder"):
+        return path.suffix.removeprefix(".").lower() in CLIENT_ASSETS
+    return len(path.parts) == 1 and path.name not in {
+        "googleAnalytics.js", "contribute.js", "inventory.js", "units.js", "espers.js",
+        "externalControl.js", "externalControlAPI.html",
+    } and (path.name in PAGES or path.suffix in (".js", ".css"))
+
+
+def copy_legacy(stage):
+    tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "static"], cwd=LEGACY)
+    paths = {Path(name).relative_to("static") for name in tracked.decode("utf-8").split("\0") if name}
+    paths.update(path.relative_to(OVERLAY) for path in OVERLAY.rglob("*") if path.is_file())
+    for relative in sorted(paths):
+        if not public_source(relative):
+            continue
+        edited = OVERLAY / relative
+        source = edited if edited.is_file() else LEGACY / "static" / relative
+        if source.is_symlink():
+            raise ValueError(f"Unexpected symlink in site sources: {relative}")
+        target = stage / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+
+
+def navigation(page):
+    entries = [("/" if name == "homepage.html" else name, label)
+               for name, label in PAGES.items() if label]
+    entries += [("/recover/", "Recover my saves"), ("https://ffresonancecodex.com/", "Resonance Codex")]
+    desktop = []
+    mobile = []
+    for href, label in entries:
+        active = label == PAGES[page]
+        attrs = f'href="{href}"'
+        if href == "/" or href.endswith(".html"):
+            attrs += f' data-internal-link="{href}"'
+        desktop.append(f'<a class="{"active" if active else ""}" {attrs}>{label}</a>')
+        mobile.append(f'<li class="{"active" if active else ""}"><a {attrs}>{label}</a></li>')
+    return f'''<div class="navigationMenu">
+                <div class="desktop">
+                    <div class="menuLogo" onclick="window.location.href='/'" title="Return to homepage"></div>
+                    {' '.join(desktop)}
+                </div>
+                <div class="mobile">
+                    <div class="menuLogo dropdown-toggle" data-toggle="dropdown" aria-label="Site menu">
+                        <span class="glyphicon glyphicon-chevron-down"></span>
+                    </div>
+                    <ul class="dropdown-menu">{' '.join(mobile)}</ul>
+                </div>
+            </div>
+            '''
+
+
+def adapt_html(stage):
+    for page in PAGES:
+        path = stage / page
+        html = path.read_text(encoding="utf-8")
+        html = re.sub(r"\s*<!-- Google tag \(gtag\.js\) -->\s*<script[^>]*>.*?</script>\s*<script>.*?</script>", "", html, flags=re.S)
+        html = re.sub(r'\s*<script src="googleAnalytics\.js"></script>', "", html)
+        if PAGES[page]:
+            html = replace_between(html, '<div id="inventoryDiv"', '<div class="navigationMenu">', '</div>\n            ')
+            html = replace_between(html, '<div class="navigationMenu">', '<div class="headerTopButtons">', navigation(page))
+        if page == "homepage.html":
+            start = html.index('<div class="mainmenu-button img-homepage-button" data-internal-link="inventory.html">')
+            outer = html.rfind('<div class="mainmenu-content-line">', 0, start)
+            end = html.index('<div class="layer-1 img-homepage-background-1">', start)
+            html = html[:outer] + '''<div class="mainmenu-content-line">
+                        <a class="mainmenu-button img-homepage-button" href="/recover/">
+                            <div class="mainmenu-title">Recover my saves</div>
+                            <i class="mainmenu-illustration img img-banner-Rain"></i>
+                        </a>
+                    </div>
+                </div>
+                ''' + html[end:]
+        if page == "builder.html":
+            html = replace_once(html, '<script src="/clientConfig"></script>', '<script src="/companion-config.js"></script>')
+            html = replace_between(html, '<li>\n                                                <a class="buildLink link"',
+                                   '<li>\n                                                <a class="buildAsText link"',
+                                   '''<li>
+                                                <a class="link" onclick="downloadCompanionBuild()">
+                                                    <span class="glyphicon glyphicon-download-alt"></span> Download build JSON
+                                                </a>
+                                            </li>
+                                            ''')
+            html = replace_once(html, '<script src="builder.js"></script>', '<script src="builder.js"></script>\n        <script src="companion-build.js"></script>')
+        path.write_text(html, encoding="utf-8")
+        if page == "homepage.html":
+            (stage / "index.html").write_text(html, encoding="utf-8")
+    (stage / "homepage.html").rename(stage / "index.html")
+
+
+def adapt_runtime(stage):
+    common = stage / "common.js"
+    source = common.read_text(encoding="utf-8")
+    source = replace_between(
+        source, '    if ((window.location.href.indexOf("&o")', '    $(\'.dropdown-submenu a.test\')',
+        '''    notLoaded();
+    getStaticData("itemEnchants", false, function(result) {
+        itemEnchantments = result;
+    });
+''',
+    )
+    common.write_text(source, encoding="utf-8")
+
+    builder = stage / "builder.js"
+    source = builder.read_text(encoding="utf-8")
+    source = replace_once(
+        source, '$.get(`/${server}/unit/${unitId}`, function(result) {',
+        '''const bucket = Number(String(unitId).slice(-4)) % 64;
+            $.get(`/${server}/unit-skills/${bucket}.json`, function(skills) {
+                const result = skills[unitId];
+                if (!result) {
+                    Modal.showMessage("Unit unavailable", "This unit's skills are missing from the archived data.");
+                    return;
+                }''',
+    )
+    builder.write_text(source, encoding="utf-8")
+
+
+def write_skills(stage):
+    for region in ("GL", "JP"):
+        source = LEGACY / "static" / region / "unitsWithSkill.json"
+        units = json.loads(source.read_text(encoding="utf-8-sig"))
+        buckets = [{} for _ in range(64)]
+        for unit_id, data in units.items():
+            buckets[int(unit_id[-4:]) % len(buckets)][unit_id] = data
+        dest = stage / region / "unit-skills"
+        dest.mkdir()
+        for index, bucket in enumerate(buckets):
+            (dest / f"{index}.json").write_text(json.dumps(bucket, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        print(f"{region}: published {len(units)} unit skill records in {len(buckets)} assets", flush=True)
+
+
+def copy_recovery(stage):
+    folder = stage / "recover"
+    folder.mkdir()
+    for name in ("index.html", "privacy.html", "style.css", "app.mjs", "config.mjs", "drive.mjs", "vendor/LICENSE", "vendor/esm/browser.mjs"):
+        target = folder / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(RECOVERY / name, target)
+    page = folder / "index.html"
+    page.write_text(replace_once(page.read_text(encoding="utf-8"), '<footer>', '<footer>\n      <a href="/">FFBE Equip Next</a>'), encoding="utf-8")
+
+
+def verify_inputs():
+    for repo, commit in ((LEGACY, LEGACY_COMMIT), (RECOVERY_REPO, RECOVERY_COMMIT)):
+        actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+        if actual != commit:
+            raise ValueError(f"{repo.name} must be checked out at {commit}.")
+    dirty_legacy = subprocess.check_output(["git", "diff", "--name-only", "HEAD", "--", "static", "LICENSE"], cwd=LEGACY, text=True).splitlines()
+    for path in dirty_legacy:
+        if not path.startswith("static/") or not (OVERLAY / path.removeprefix("static/")).is_file():
+            raise ValueError(f"A build input has unpinned changes: {path}")
+    if subprocess.check_output(["git", "status", "--porcelain", "--", "docs"], cwd=RECOVERY_REPO).strip():
+        raise ValueError("The recovery checkout has uncommitted public assets.")
+
+
+def main():
+    verify_inputs()
+    with tempfile.TemporaryDirectory(prefix=".stage-", dir=PROJECT) as tmp:
+        stage = Path(tmp) / "site"
+        stage.mkdir()
+        copy_legacy(stage)
+        adapt_html(stage)
+        adapt_runtime(stage)
+        write_skills(stage)
+        copy_recovery(stage)
+        for path in (PROJECT / "assets").iterdir():
+            shutil.copyfile(path, stage / path.name)
+        shutil.copyfile(LEGACY / "LICENSE", stage / "LICENSE.txt")
+        files = [path for path in stage.rglob("*") if path.is_file()]
+        if len(files) > 20000 or any(path.stat().st_size > 25 * 1024**2 for path in files):
+            raise ValueError("The generated site exceeds the configured Cloudflare static asset limits.")
+        if DESTINATION.exists():
+            if DESTINATION.is_symlink() or DESTINATION.resolve().parent != PROJECT:
+                raise ValueError("The generated dist directory must be owned by the companion project.")
+            DESTINATION.rename(Path(tmp) / "previous")
+        stage.rename(DESTINATION)
+        print(f"Packaged {len(files):,} assets in {DESTINATION}", flush=True)
+
+
+if __name__ == "__main__":
+    main()

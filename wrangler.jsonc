@@ -1,0 +1,8 @@
+{
+  "name": "ffbe-equip-next-companion",
+  "compatibility_date": "2026-12-02",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./dist", "html_handling": "none" },
+  "routes": [{ "pattern": "equip.ffresonancecodex.com", "custom_domain": true }]
+}

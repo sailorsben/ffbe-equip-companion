@@ -1,0 +1,7 @@
+/ /index.html 200
+/homepage.html / 301
+/recover /recover/ 308
+/recover/ /recover/index.html 200
+/builder /builder.html 200
+/unitSearch /unitSearch.html 200
+/encyclopedia /encyclopedia.html 200
