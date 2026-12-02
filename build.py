@@ -131,10 +131,10 @@ def adapt_html(stage):
                                             </li>
                                             ''')
             html = replace_once(html, '<script src="builder.js"></script>', '<script src="builder.js"></script>\n        <script src="companion-build.js"></script>')
+            html = replace_between(html, '<h5>Why log in ?', '\n                </div>\n                <div class="footerButtons">',
+                                   '<p>Use <a href="/recover/">Recover my saves</a> to download your old inventory and saved teams.</p>')
         path.write_text(html, encoding="utf-8")
-        if page == "homepage.html":
-            (stage / "index.html").write_text(html, encoding="utf-8")
-    (stage / "homepage.html").rename(stage / "index.html")
+    (stage / "homepage.html").replace(stage / "index.html")
 
 
 def adapt_runtime(stage):
@@ -164,6 +164,21 @@ def adapt_runtime(stage):
     )
     builder.write_text(source, encoding="utf-8")
 
+    search = stage / "unitSearch.js"
+    source = search.read_text(encoding="utf-8")
+    source = replace_once(source, 'getStaticData("unitsWithSkill", false, function(result) {',
+                          'getCompanionSearchSkills(function(result) {')
+    source += '''
+
+function getCompanionSearchSkills(callback) {
+    const base = `/${server}/unit-search-skills-`;
+    Promise.all([$.getJSON(`${base}0.json`), $.getJSON(`${base}1.json`)])
+        .then(([first, second]) => callback(Object.assign(first, second)))
+        .catch(() => Modal.showMessage("Unit search data unavailable", "Reload the page to try again."));
+}
+'''
+    search.write_text(source, encoding="utf-8")
+
 
 def write_skills(stage):
     for region in ("GL", "JP"):
@@ -176,6 +191,11 @@ def write_skills(stage):
         dest.mkdir()
         for index, bucket in enumerate(buckets):
             (dest / f"{index}.json").write_text(json.dumps(bucket, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        for index in range(2):
+            search_data = {key: value for bucket in buckets[index::2] for key, value in bucket.items()}
+            (stage / region / f"unit-search-skills-{index}.json").write_text(
+                json.dumps(search_data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+            )
         print(f"{region}: published {len(units)} unit skill records in {len(buckets)} assets", flush=True)
 
 
