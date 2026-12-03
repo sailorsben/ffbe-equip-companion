@@ -121,9 +121,20 @@ def adapt_html(stage):
         html = path.read_text(encoding="utf-8")
         html = re.sub(r"\s*<!-- Google tag \(gtag\.js\) -->\s*<script[^>]*>.*?</script>\s*<script>.*?</script>", "", html, flags=re.S)
         html = re.sub(r'\s*<script src="googleAnalytics\.js"></script>', "", html)
+        html = html.replace('https://discord.gg/KTeaq525tR', 'https://discord.gg/HNjsPESKvW')
+        html = html.replace('Chat on FFBE Equip discord server', 'Join the Resonance Codex Discord')
+        html = html.replace('https://patreon.com/ffbeequipnext', 'https://www.patreon.com/cw/ffbeequipnext')
+        html = html.replace('https://www.paypal.me/ffbeequipnext', 'https://www.paypal.com/paypalme/ffbeequipnext')
+        html = html.replace('Please consider donating to our Patreon!', 'Support on Patreon')
+        html = html.replace('Donate via PayPal!', 'Support via PayPal')
         if PAGES[page]:
             html = replace_once(html, '</head>', '    <link rel="stylesheet" href="/companion-art.css">\n    </head>')
-            html = replace_between(html, '<div id="inventoryDiv"', '<div class="navigationMenu">', '</div>\n            ')
+            html = replace_between(
+                html, '<div id="inventoryDiv"', '<div class="navigationMenu">',
+                '<a class="btn btn-default btn-sm companion-google-login" href="/recover/#sign-in" '
+                'aria-label="Google sign-in for save recovery">Google sign-in</a>\n'
+                '            </div>\n            ',
+            )
             html = replace_between(html, '<div class="navigationMenu">', '<div class="headerTopButtons">', navigation(page))
         if page == "homepage.html":
             html = replace_once(html, 'Find the best equipments for your units', 'Find the best equipment for your units')
@@ -149,8 +160,10 @@ def adapt_html(stage):
                                             </li>
                                             ''')
             html = replace_once(html, '<script src="builder.js"></script>', '<script src="builder.js"></script>\n        <script src="companion-build.js"></script>')
+            html = html.replace('Only available when logged in.', 'This option requires a loaded inventory.')
             html = replace_between(html, '<h5>Why log in ?', '\n                </div>\n                <div class="footerButtons">',
-                                   '<p>Use <a href="/recover/">Recover my saves</a> to download your old inventory and saved teams.</p>')
+                                   '<p>The companion builder runs in guest mode. Use <a href="/recover/">Recover my saves</a> '
+                                   'to sign in with Google and download your old inventory and saved teams.</p>')
         path.write_text(html, encoding="utf-8")
     (stage / "homepage.html").replace(stage / "index.html")
 

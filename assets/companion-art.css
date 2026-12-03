@@ -18,6 +18,10 @@
     background-image: url('/art-moogle-chocobo.webp');
 }
 
+#header .companion-google-login {
+    margin-left: 8px;
+}
+
 .mainmenu-button .mainmenu-illustration:is(.img-banner-Lid, .img-banner-Lasswell, .img-banner-Sakura, .img-banner-Rain) {
     width: 160px;
     height: 86px;
