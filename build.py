@@ -128,12 +128,18 @@ def adapt_html(stage):
         html = html.replace('Please consider donating to our Patreon!', 'Support on Patreon')
         html = html.replace('Donate via PayPal!', 'Support via PayPal')
         if PAGES[page]:
-            html = replace_once(html, '</head>', '    <link rel="stylesheet" href="/companion-art.css">\n    </head>')
+            html = replace_once(html, '</head>', '''    <link rel="stylesheet" href="/companion-art.css">
+        <script src="https://accounts.google.com/gsi/client" async></script>
+        <script type="module" src="/companion-login.mjs"></script>
+    </head>''')
             html = replace_between(
                 html, '<div id="inventoryDiv"', '<div class="navigationMenu">',
-                '<a class="btn btn-default btn-sm companion-google-login" href="/recover/#sign-in" '
-                'aria-label="Google sign-in for save recovery">Google sign-in</a>\n'
-                '            </div>\n            ',
+                '''<div class="companion-google-login">
+                    <span id="companion-login-status" class="sr-only" role="status"></span>
+                    <button type="button" class="btn btn-default btn-sm" id="companion-login" disabled>Google login</button>
+                </div>
+            </div>
+            ''',
             )
             html = replace_between(html, '<div class="navigationMenu">', '<div class="headerTopButtons">', navigation(page))
         if page == "homepage.html":
@@ -161,9 +167,13 @@ def adapt_html(stage):
                                             ''')
             html = replace_once(html, '<script src="builder.js"></script>', '<script src="builder.js"></script>\n        <script src="companion-build.js"></script>')
             html = html.replace('Only available when logged in.', 'This option requires a loaded inventory.')
+            html = replace_between(html, '                            <div id="saveTeamButton"',
+                                   '                            <div id="openSavedTeamsButton"', '')
+            html = replace_once(html, '<div id="openSavedTeamsButton" class="btn" onclick="showSavedTeams()" title="Show saved teams list"><span class="fas fa-list"></span></div>',
+                                '<button id="openSavedTeamsButton" type="button" class="btn btn-default btn-sm" onclick="showSavedTeams()">Open saved teams</button>')
             html = replace_between(html, '<h5>Why log in ?', '\n                </div>\n                <div class="footerButtons">',
-                                   '<p>The companion builder runs in guest mode. Use <a href="/recover/">Recover my saves</a> '
-                                   'to sign in with Google and download your old inventory and saved teams.</p>')
+                                   '<p>Log in with Google to use your Drive inventory and open saved teams in this tab. '
+                                   'Use <a href="/recover/">Recover my saves</a> to download your files.</p>')
         path.write_text(html, encoding="utf-8")
     (stage / "homepage.html").replace(stage / "index.html")
 
@@ -179,6 +189,9 @@ def adapt_runtime(stage):
     });
 ''',
     )
+    source = replace_once(source, '        startPage();', '''        startPage();
+        window.companionPageStarted = true;
+        document.dispatchEvent(new Event("companion-page-started"));''')
     common.write_text(source, encoding="utf-8")
 
     builder = stage / "builder.js"
@@ -193,6 +206,30 @@ def adapt_runtime(stage):
                     return;
                 }''',
     )
+    source = replace_once(source, '        ownedUnits = result;\n        await onEquipmentsChange();',
+                          '        window.companionGuestUnits = result;\n        if (!window.companionProfileLoaded) ownedUnits = result;\n        await onEquipmentsChange();')
+    source = replace_between(source, 'function updateSavedTeamPanelVisibility() {', 'function onGoalChange()',
+                             '''function updateSavedTeamPanelVisibility() {
+    $("#savedTeamPanel").toggleClass("hidden", !savedBuilds?.teams.length);
+}
+
+''')
+    source = replace_between(source, 'function getSavedBuilds(callback) {', 'function saveTeam(name = null)',
+                             '''function getSavedBuilds(callback) {
+    callback(savedBuilds || {teams: []});
+}
+
+''')
+    source = replace_once(source, '''        html += '<div class="name">' + savedBuilds.teams[i].name + '</div><div class="team">';''',
+                          '''        html += '<div class="name">' + $('<div>').text(savedBuilds.teams[i].name).html() + '</div><div class="team">';''')
+    source = replace_once(source, "savedBuilds.teams[i].team.units[j].id +", "String(savedBuilds.teams[i].team.units[j].id).replace(/[^0-9]/g, '') +")
+    source = replace_once(source, """            '<div class="btn" onclick="loadSavedTeam(' + i + ');" title="Load this team, to modify it">Load</div>' +
+            '<div class="btn" onclick="deleteSavedTeam(' + i + ')" title="Delete this team"><span class="glyphicon glyphicon-remove"></span>' +
+            '</div></div></div>'""",
+                          '''            '<button type="button" class="btn btn-default" onclick="loadSavedTeam(' + i + ');">Load</button>' +
+            '</div></div>';''')
+    source = replace_once(source, '''            '<div class="btn" onclick="importSavedTeam(' + i + ');" title="Add this team to your current team">Import</div>' +''',
+                          '''            '<button type="button" class="btn btn-default" onclick="importSavedTeam(' + i + ');">Import</button>' +''')
     builder.write_text(source, encoding="utf-8")
 
     search = stage / "unitSearch.js"
