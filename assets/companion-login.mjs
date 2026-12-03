@@ -4,6 +4,9 @@ import { normalizeLegacyProfile, readDriveProfile } from './companion-profile.mj
 
 const storageKey = 'ffbe-equip-companion-drive';
 const button = document.querySelector('#companion-login');
+const control = button.closest('.companion-google-login');
+const buttonLabel = button.querySelector('.companion-login-label');
+const summary = document.querySelector('#companion-login-summary');
 const status = document.querySelector('#companion-login-status');
 const builder = location.pathname === '/builder.html';
 let profile = restoreProfile();
@@ -51,8 +54,12 @@ function showStatus(message, showDialog = false) {
 }
 
 function refreshButton() {
-    button.textContent = busy ? 'Connecting…' : profile ? 'Sign out' : 'Google login';
+    const label = busy ? 'Connecting…' : profile ? 'Sign out' : 'Sign in with Google';
+    control.dataset.state = busy ? 'connecting' : profile ? 'connected' : 'guest';
+    buttonLabel.textContent = label;
+    button.setAttribute('aria-label', label);
     button.disabled = busy || (!profile && !tokenClient);
+    if (!profile) summary.textContent = 'Drive connected';
 }
 
 function updateBuilder(collection) {
@@ -117,6 +124,7 @@ async function applyProfile(notify = false) {
 
     if (profile) {
         const label = region === 'JP' ? 'Japan' : 'Global';
+        summary.textContent = hasSaves ? 'Saves loaded' : 'No saves found';
         showStatus(hasSaves ? `${label} saves loaded from Google Drive.` : `No ${label} saves found for this account.`, notify && !hasSaves);
     } else {
         showStatus('Sign in to load your FFBE Equip Next saves.');
@@ -176,6 +184,7 @@ button.addEventListener('click', () => {
     }
     busy = true;
     refreshButton();
+    showStatus('Connecting to Google Drive…');
     try {
         tokenClient.requestAccessToken({ prompt: 'select_account' });
     } catch {

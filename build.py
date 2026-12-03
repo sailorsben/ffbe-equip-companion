@@ -134,9 +134,18 @@ def adapt_html(stage):
     </head>''')
             html = replace_between(
                 html, '<div id="inventoryDiv"', '<div class="navigationMenu">',
-                '''<div class="companion-google-login">
+                '''<div class="companion-google-login" data-state="guest">
                     <span id="companion-login-status" class="sr-only" role="status"></span>
-                    <button type="button" class="btn btn-default btn-sm" id="companion-login" disabled>Google login</button>
+                    <span class="companion-login-summary" aria-hidden="true">
+                        <span id="companion-login-summary">Drive connected</span>
+                    </span>
+                    <button type="button" id="companion-login" aria-label="Sign in with Google" disabled>
+                        <picture>
+                            <source media="(max-width: 720px)" srcset="/google-sign-in-compact.png">
+                            <img src="/google-sign-in.png" alt="">
+                        </picture>
+                        <span class="companion-login-label"></span>
+                    </button>
                 </div>
             </div>
             ''',

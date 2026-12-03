@@ -1,4 +1,4 @@
-/* Keep the legacy banner and navigation sizes. Only the illustrations change. */
+/* Companion header art, account control, and home navigation. */
 .mainmenu-button .mainmenu-illustration.img-banner-Lid,
 #header.headerLid .bannerPicturePerson {
     background-image: url('/art-lid-mechabo.webp');
@@ -19,7 +19,103 @@
 }
 
 #header .companion-google-login {
-    margin-left: 8px;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: flex-end;
+    margin-left: 12px;
+    white-space: nowrap;
+}
+
+#header #companion-login {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    border: 1px solid #7489ac;
+    border-radius: 999px;
+    padding: 0 14px;
+    background: #13213b;
+    color: #edf4ff;
+    font: 600 13px/1.2 system-ui, sans-serif;
+}
+
+#header #companion-login:enabled:hover {
+    background: #263e64;
+}
+
+#header #companion-login:focus-visible {
+    outline: 2px solid #b9d9ff;
+    outline-offset: 3px;
+}
+
+#header .companion-google-login[data-state="guest"] #companion-login {
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+#header .companion-google-login[data-state="guest"] #companion-login:enabled:hover {
+    filter: brightness(1.16);
+}
+
+#header .companion-google-login[data-state="guest"] #companion-login:disabled {
+    opacity: .65;
+}
+
+#header #companion-login img {
+    display: block;
+    height: 40px;
+    width: auto;
+}
+
+#header .companion-google-login[data-state="guest"] .companion-login-label,
+#header .companion-google-login:not([data-state="guest"]) picture,
+#header .companion-google-login:not([data-state="connected"]) .companion-login-summary {
+    display: none;
+}
+
+#header .companion-google-login[data-state="connected"] {
+    border: 1px solid #526785;
+    border-radius: 999px;
+    background: #0b1428;
+}
+
+#header .companion-google-login[data-state="connected"] #companion-login {
+    border-width: 0 0 0 1px;
+    border-radius: 0 999px 999px 0;
+}
+
+/* The status and sign-out action share one outline. */
+#header .companion-login-summary {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 12px;
+    color: #cce2f9;
+    font: 500 12px/1.2 system-ui, sans-serif;
+}
+
+#header .companion-login-summary::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #89dfae;
+}
+
+@media (max-width: 460px) {
+    #header .companion-login-summary span {
+        display: none;
+    }
+
+    #header .companion-login-summary {
+        padding: 0 8px;
+    }
+
+    #header #companion-login {
+        padding: 0 10px;
+    }
 }
 
 .mainmenu-button .mainmenu-illustration:is(.img-banner-Lid, .img-banner-Lasswell, .img-banner-Sakura, .img-banner-Rain) {
