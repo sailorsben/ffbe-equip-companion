@@ -9,10 +9,7 @@ const buttonLabel = button.querySelector('.companion-login-label');
 const summary = document.querySelector('#companion-login-summary');
 const status = document.querySelector('#companion-login-status');
 const builder = location.pathname === '/builder.html';
-const collectionRows = document.querySelector('#collection-rows');
-const collectionFilter = document.querySelector('#collection-filter');
-const collectionMessage = document.querySelector('#collection-message');
-let collectionEntries = [];
+const collectionPage = ['/units.html', '/inventory.html', '/espers.html'].includes(location.pathname);
 let profile = restoreProfile();
 let tokenClient;
 let busy = false;
@@ -24,12 +21,14 @@ const pageReady = pageStarted.then(() => builder ? new Promise(resolve => {
     window.registerWaitingCallback(['data', 'unitsWithPassives', 'defaultBuilderEspers'], resolve);
 }) : undefined);
 
-function storeProfile(next) {
+function storeProfile(next, persistent = false) {
     try {
         if (next) localStorage.setItem(storageKey, JSON.stringify(next));
         else localStorage.removeItem(storageKey);
         sessionStorage.removeItem(storageKey);
+        return true;
     } catch {
+        if (persistent) return false;
         try {
             if (next) sessionStorage.setItem(storageKey, JSON.stringify(next));
             else sessionStorage.removeItem(storageKey);
@@ -91,54 +90,28 @@ async function archivedData(region, name) {
     return response.json();
 }
 
-function drawCollection() {
-    const query = collectionFilter.value.trim().toLocaleLowerCase();
-    const rows = document.createDocumentFragment();
-    for (const entry of collectionEntries) {
-        if (!entry.name.toLocaleLowerCase().includes(query)) continue;
-        const row = document.createElement('tr');
-        row.insertCell().textContent = entry.name;
-        row.insertCell().textContent = entry.count;
-        rows.append(row);
-    }
-    collectionRows.replaceChildren(rows);
+if (collectionPage) {
+    window.saveUserData = (inventory, units, espers, consumables) => {
+        if (!profile) return;
+        clearTimeout(window.saveTimeout);
+        const region = window.server === 'JP' ? 'JP' : 'GL';
+        const next = structuredClone(profile);
+        const saves = next.regions[region];
+        if (inventory) saves.itemInventory = window.itemInventory;
+        if (units) saves.units = window.ownedUnits;
+        if (espers) saves.espers = window.ownedEspers;
+        if (consumables) saves.consumables = window.ownedConsumables;
+        if (storeProfile(next, true)) {
+            profile = next;
+            window.saveNeeded = false;
+            window.updateUnitAndItemCount();
+            $.notify('Saved in this browser', 'success');
+        } else {
+            window.saveNeeded = true;
+            $.notify('This browser could not save your collection changes.', 'error');
+        }
+    };
 }
-
-async function updateCollection(collection, region, activeProfile) {
-    collectionEntries = [];
-    collectionFilter.disabled = true;
-    drawCollection();
-    if (!collection) {
-        collectionMessage.textContent = activeProfile
-            ? 'No saved collection found for this region.'
-            : 'Sign in with Google to view your saved collection.';
-        return;
-    }
-    const units = location.pathname === '/units.html';
-    const entries = Object.entries(units ? collection.units : collection.inventory ?? {});
-    collectionMessage.textContent = 'Loading your collection…';
-    try {
-        const catalog = units ? await archivedData(region, 'units') : Object.fromEntries(
-            (await Promise.all(['data', 'visionCards'].map(name => archivedData(region, name))))
-                .flat().map(entry => [entry.id, entry])
-        );
-        if (profile !== activeProfile) return;
-        collectionEntries = entries.flatMap(([id, value]) => {
-            const count = units ? Math.max(value.number ?? 0, value.sevenStar ?? 0) : value;
-            return /^\d+$/.test(id) && Number.isFinite(count) && count > 0
-                ? [{ name: catalog[id]?.name ?? id, count }] : [];
-        }).sort((a, b) => a.name.localeCompare(b.name));
-        collectionFilter.disabled = !collectionEntries.length;
-        collectionMessage.textContent = collectionEntries.length
-            ? `${collectionEntries.length} distinct ${units ? 'units' : 'pieces of gear'} in your saved collection.`
-            : `No saved ${units ? 'units' : 'gear'} found for this region.`;
-        drawCollection();
-    } catch {
-        if (profile === activeProfile) collectionMessage.textContent = 'Could not load the catalog. Reload to try again.';
-    }
-}
-
-collectionFilter?.addEventListener('input', drawCollection);
 
 async function applyProfile(notify = false) {
     await pageReady;
@@ -152,6 +125,10 @@ async function applyProfile(notify = false) {
     ]);
     if (profile !== activeProfile) return;
     const collection = hasSaves ? normalizeLegacyProfile(saves, { items, unitCatalog }) : null;
+    if (location.pathname === '/espers.html' && location.hash) {
+        if (profile) showStatus('Viewing a shared Esper build.');
+        return;
+    }
     window.companionProfileLoaded = !!collection;
     window.itemInventory = collection?.inventory ?? null;
     window.ownedUnits = collection?.units ?? (builder ? window.companionGuestUnits ?? {} : null);
@@ -160,9 +137,21 @@ async function applyProfile(notify = false) {
     window.userSettings = collection?.settings ?? null;
     window.savedBuilds = collection?.teams ?? null;
 
-    if (collectionRows) void updateCollection(collection, region, activeProfile);
-
-    if (builder) {
+    if (collectionPage) {
+        if (profile) {
+            window.itemInventory ??= { version: 3 };
+            window.itemInventory.version = 3;
+            window.itemInventory.enchantments ??= {};
+            window.itemInventory.visionCardsLevels ??= {};
+            window.ownedUnits ??= {};
+            window.ownedEspers ??= {};
+            window.ownedConsumables = saves?.consumables ?? {};
+            window.inventoryLoaded();
+        } else {
+            window.logged = false;
+            window.notLoaded();
+        }
+    } else if (builder) {
         updateBuilder(collection);
     } else {
         const filter = document.querySelector('#onlyShowOwnedItemsDiv, #onlyShowOwnedUnitsDiv');
@@ -234,7 +223,8 @@ button.addEventListener('click', () => {
         profile = null;
         storeProfile(null);
         refreshButton();
-        void applyProfile();
+        if (collectionPage) location.reload();
+        else void applyProfile();
         return;
     }
     busy = true;

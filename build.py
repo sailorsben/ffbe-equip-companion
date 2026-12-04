@@ -21,6 +21,9 @@ PAGES = {
     "builder.html": "Unit builder",
     "unitSearch.html": "Unit search",
     "encyclopedia.html": "Encyclopedia",
+    "units.html": "My units",
+    "inventory.html": "My gear",
+    "espers.html": "My Espers",
     "builderHelp.html": None,
     "algorithm.html": None,
 }
@@ -50,7 +53,7 @@ def public_source(path):
     if path.parts[0] in ("img", "css-img", "lib", "builder"):
         return path.suffix.removeprefix(".").lower() in CLIENT_ASSETS
     return len(path.parts) == 1 and path.name not in {
-        "googleAnalytics.js", "contribute.js", "inventory.js", "units.js", "espers.js",
+        "googleAnalytics.js", "contribute.js",
         "externalControl.js", "externalControlAPI.html",
     } and (path.name in PAGES or path.suffix in (".js", ".css"))
 
@@ -76,7 +79,6 @@ def navigation(page):
     active_label = "Recover my saves" if recovery else PAGES[page]
     entries = [("/" if name == "homepage.html" else name, label)
                for name, label in PAGES.items() if label]
-    entries += [("units.html", "My units"), ("inventory.html", "My gear")]
     entries += [("/recover/", "Recover my saves"), ("https://ffresonancecodex.com/", "Resonance Codex")]
     desktop = []
     mobile = []
@@ -152,6 +154,10 @@ def adapt_html(stage):
             ''',
             )
             html = replace_between(html, '<div class="navigationMenu">', '<div class="headerTopButtons">', navigation(page))
+        if page in {"units.html", "inventory.html", "espers.html"}:
+            html = html.replace('<script src="/clientConfig"></script>', '')
+            html = re.sub(r'<li><a[^>]+onclick="showPublicUnitCollectionLink\(\)"[^>]*>.*?</a></li>', '', html)
+            html = html.replace('<div id="loginMessage"', '<p class="text-muted">Collection edits are saved in this browser. Your original Google Drive files stay unchanged.</p>\n            <div id="loginMessage"')
         if page == "homepage.html":
             html = replace_once(html, 'Find the best equipments for your units', 'Find the best equipment for your units')
             start = html.index('<div class="mainmenu-button img-homepage-button" data-internal-link="inventory.html">')
@@ -186,23 +192,6 @@ def adapt_html(stage):
                                    'Use <a href="/recover/">Recover my saves</a> to download your files.</p>')
         path.write_text(html, encoding="utf-8")
     (stage / "homepage.html").replace(stage / "index.html")
-    home = (stage / "index.html").read_text(encoding="utf-8")
-    for filename, title in (("units.html", "My units"), ("inventory.html", "My gear")):
-        collection = replace_between(home, '<div class="mainmenu">', '<!-- <div class="more_information">', f'''<main class="container-fluid">
-                <h1>{title}</h1>
-                <p id="collection-message" role="status">Sign in with Google to view your saved collection.</p>
-                <label for="collection-filter">Filter by name</label>
-                <input id="collection-filter" type="search" class="form-control" disabled>
-                <table class="table table-striped">
-                    <thead><tr><th scope="col">Name</th><th scope="col">Owned</th></tr></thead>
-                    <tbody id="collection-rows"></tbody>
-                </table>
-            </main>
-            ''')
-        collection = collection.replace("Welcome, Kupo!", title).replace("FFBE Equip Next - Homepage", f"FFBE Equip Next - {title}")
-        collection = collection.replace('<a class="active" href="/"', '<a class="" href="/"')
-        collection = collection.replace(f'<a class="" href="{filename}"', f'<a class="active" aria-current="page" href="{filename}"')
-        (stage / filename).write_text(collection, encoding="utf-8")
 
 
 def adapt_runtime(stage):
@@ -259,10 +248,31 @@ def adapt_runtime(stage):
                           '''            '<button type="button" class="btn btn-default" onclick="importSavedTeam(' + i + ');">Import</button>' +''')
     builder.write_text(source, encoding="utf-8")
 
-    home = stage / "homepage.js"
-    source = home.read_text(encoding="utf-8")
-    home.write_text(replace_once(source, "    handleBackgroundAnimation();",
-                                 "    if (document.querySelector('.mainmenu')) handleBackgroundAnimation();"), encoding="utf-8")
+    units = stage / "units.js"
+    source = units.read_text(encoding="utf-8")
+    source = replace_between(source, "function markSaveNeeded()", "function savePublicLink(", '''function markSaveNeeded() {
+    saveUserData(true, true, false, true);
+}
+
+''')
+    source = replace_between(source, "        if (window.location.hash.length > 1 && isLinkId", "            prepareData();",
+                             "        if (itemInventory && ownedUnits) {\n")
+    source = re.sub(r'    if \(window.location.hash.length > 1 && isLinkId.*?\n    }\n', '', source, count=1, flags=re.S)
+    units.write_text(source, encoding="utf-8")
+
+    inventory = stage / "inventory.js"
+    source = inventory.read_text(encoding="utf-8")
+    source = replace_once(source, "    if (data) {\n        prepareData();",
+                          "    if (data && units && visionCards) {\n        prepareData();")
+    source = replace_once(source, "saveTimeout = setTimeout(saveUserData,3000, true, mustSaveUnits, false);",
+                          "saveUserData(true, mustSaveUnits, false);")
+    inventory.write_text(source, encoding="utf-8")
+
+    espers = stage / "espers.js"
+    source = espers.read_text(encoding="utf-8")
+    source = replace_once(source, "saveTimeout = setTimeout(saveUserData,3000, false, false, true);",
+                          "saveUserData(false, false, true);")
+    espers.write_text(source, encoding="utf-8")
 
     search = stage / "unitSearch.js"
     source = search.read_text(encoding="utf-8")
@@ -307,6 +317,11 @@ def copy_recovery(stage):
         target = folder / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(RECOVERY / name, target)
+    drive = folder / "drive.mjs"
+    source = drive.read_text(encoding="utf-8")
+    source = replace_once(source, "espers|settings|savedTeams", "espers|settings|savedTeams|consumables")
+    source = replace_once(source, 'settings: "Settings"', 'consumables: "Consumables", settings: "Settings"')
+    drive.write_text(source, encoding="utf-8")
     app = folder / "app.mjs"
     app.write_text(replace_once(app.read_text(encoding="utf-8"), 'button.type = "button";',
                                 'button.type = "button";\n    button.className = "btn btn-default btn-sm";'), encoding="utf-8")
