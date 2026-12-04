@@ -76,6 +76,7 @@ def navigation(page):
     active_label = "Recover my saves" if recovery else PAGES[page]
     entries = [("/" if name == "homepage.html" else name, label)
                for name, label in PAGES.items() if label]
+    entries += [("units.html", "My units"), ("inventory.html", "My gear")]
     entries += [("/recover/", "Recover my saves"), ("https://ffresonancecodex.com/", "Resonance Codex")]
     desktop = []
     mobile = []
@@ -181,10 +182,27 @@ def adapt_html(stage):
             html = replace_once(html, '<div id="openSavedTeamsButton" class="btn" onclick="showSavedTeams()" title="Show saved teams list"><span class="fas fa-list"></span></div>',
                                 '<button id="openSavedTeamsButton" type="button" class="btn btn-default btn-sm" onclick="showSavedTeams()">Open saved teams</button>')
             html = replace_between(html, '<h5>Why log in ?', '\n                </div>\n                <div class="footerButtons">',
-                                   '<p>Log in with Google to use your Drive inventory and open saved teams in this tab. '
+                                   '<p>Log in with Google to use your Drive inventory and open saved teams on this browser. Sign out to remove your saved copy from this device. '
                                    'Use <a href="/recover/">Recover my saves</a> to download your files.</p>')
         path.write_text(html, encoding="utf-8")
     (stage / "homepage.html").replace(stage / "index.html")
+    home = (stage / "index.html").read_text(encoding="utf-8")
+    for filename, title in (("units.html", "My units"), ("inventory.html", "My gear")):
+        collection = replace_between(home, '<div class="mainmenu">', '<!-- <div class="more_information">', f'''<main class="container-fluid">
+                <h1>{title}</h1>
+                <p id="collection-message" role="status">Sign in with Google to view your saved collection.</p>
+                <label for="collection-filter">Filter by name</label>
+                <input id="collection-filter" type="search" class="form-control" disabled>
+                <table class="table table-striped">
+                    <thead><tr><th scope="col">Name</th><th scope="col">Owned</th></tr></thead>
+                    <tbody id="collection-rows"></tbody>
+                </table>
+            </main>
+            ''')
+        collection = collection.replace("Welcome, Kupo!", title).replace("FFBE Equip Next - Homepage", f"FFBE Equip Next - {title}")
+        collection = collection.replace('<a class="active" href="/"', '<a class="" href="/"')
+        collection = collection.replace(f'<a class="" href="{filename}"', f'<a class="active" aria-current="page" href="{filename}"')
+        (stage / filename).write_text(collection, encoding="utf-8")
 
 
 def adapt_runtime(stage):
@@ -240,6 +258,11 @@ def adapt_runtime(stage):
     source = replace_once(source, '''            '<div class="btn" onclick="importSavedTeam(' + i + ');" title="Add this team to your current team">Import</div>' +''',
                           '''            '<button type="button" class="btn btn-default" onclick="importSavedTeam(' + i + ');">Import</button>' +''')
     builder.write_text(source, encoding="utf-8")
+
+    home = stage / "homepage.js"
+    source = home.read_text(encoding="utf-8")
+    home.write_text(replace_once(source, "    handleBackgroundAnimation();",
+                                 "    if (document.querySelector('.mainmenu')) handleBackgroundAnimation();"), encoding="utf-8")
 
     search = stage / "unitSearch.js"
     source = search.read_text(encoding="utf-8")

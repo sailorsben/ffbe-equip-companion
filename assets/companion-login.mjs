@@ -9,6 +9,10 @@ const buttonLabel = button.querySelector('.companion-login-label');
 const summary = document.querySelector('#companion-login-summary');
 const status = document.querySelector('#companion-login-status');
 const builder = location.pathname === '/builder.html';
+const collectionRows = document.querySelector('#collection-rows');
+const collectionFilter = document.querySelector('#collection-filter');
+const collectionMessage = document.querySelector('#collection-message');
+let collectionEntries = [];
 let profile = restoreProfile();
 let tokenClient;
 let busy = false;
@@ -22,26 +26,26 @@ const pageReady = pageStarted.then(() => builder ? new Promise(resolve => {
 
 function storeProfile(next) {
     try {
-        if (next) {
-            sessionStorage.setItem(storageKey, JSON.stringify(next));
-        } else {
-            sessionStorage.removeItem(storageKey);
-        }
+        if (next) localStorage.setItem(storageKey, JSON.stringify(next));
+        else localStorage.removeItem(storageKey);
+        sessionStorage.removeItem(storageKey);
     } catch {
-        // A blocked or full storage area leaves the current page usable.
+        try {
+            if (next) sessionStorage.setItem(storageKey, JSON.stringify(next));
+            else sessionStorage.removeItem(storageKey);
+        } catch {
+            // Storage can be unavailable in a restricted browser.
+        }
     }
 }
 
 function restoreProfile() {
     try {
-        const cached = JSON.parse(sessionStorage.getItem(storageKey));
-        if (cached?.regions?.GL && cached.regions.JP && cached.expiresAt > Date.now()) {
-            return cached;
-        }
+        const cached = JSON.parse(sessionStorage.getItem(storageKey) ?? localStorage.getItem(storageKey));
+        if (cached?.regions?.GL && cached.regions.JP) return cached;
     } catch {
-        // Ignore stale or unreadable snapshots.
+        // Ignore unreadable snapshots.
     }
-    storeProfile(null);
     return null;
 }
 
@@ -87,6 +91,55 @@ async function archivedData(region, name) {
     return response.json();
 }
 
+function drawCollection() {
+    const query = collectionFilter.value.trim().toLocaleLowerCase();
+    const rows = document.createDocumentFragment();
+    for (const entry of collectionEntries) {
+        if (!entry.name.toLocaleLowerCase().includes(query)) continue;
+        const row = document.createElement('tr');
+        row.insertCell().textContent = entry.name;
+        row.insertCell().textContent = entry.count;
+        rows.append(row);
+    }
+    collectionRows.replaceChildren(rows);
+}
+
+async function updateCollection(collection, region, activeProfile) {
+    collectionEntries = [];
+    collectionFilter.disabled = true;
+    drawCollection();
+    if (!collection) {
+        collectionMessage.textContent = activeProfile
+            ? 'No saved collection found for this region.'
+            : 'Sign in with Google to view your saved collection.';
+        return;
+    }
+    const units = location.pathname === '/units.html';
+    const entries = Object.entries(units ? collection.units : collection.inventory ?? {});
+    collectionMessage.textContent = 'Loading your collection…';
+    try {
+        const catalog = units ? await archivedData(region, 'units') : Object.fromEntries(
+            (await Promise.all(['data', 'visionCards'].map(name => archivedData(region, name))))
+                .flat().map(entry => [entry.id, entry])
+        );
+        if (profile !== activeProfile) return;
+        collectionEntries = entries.flatMap(([id, value]) => {
+            const count = units ? Math.max(value.number ?? 0, value.sevenStar ?? 0) : value;
+            return /^\d+$/.test(id) && Number.isFinite(count) && count > 0
+                ? [{ name: catalog[id]?.name ?? id, count }] : [];
+        }).sort((a, b) => a.name.localeCompare(b.name));
+        collectionFilter.disabled = !collectionEntries.length;
+        collectionMessage.textContent = collectionEntries.length
+            ? `${collectionEntries.length} distinct ${units ? 'units' : 'pieces of gear'} in your saved collection.`
+            : `No saved ${units ? 'units' : 'gear'} found for this region.`;
+        drawCollection();
+    } catch {
+        if (profile === activeProfile) collectionMessage.textContent = 'Could not load the catalog. Reload to try again.';
+    }
+}
+
+collectionFilter?.addEventListener('input', drawCollection);
+
 async function applyProfile(notify = false) {
     await pageReady;
     const activeProfile = profile;
@@ -106,6 +159,8 @@ async function applyProfile(notify = false) {
     window.ownedEspers = collection?.espers ?? null;
     window.userSettings = collection?.settings ?? null;
     window.savedBuilds = collection?.teams ?? null;
+
+    if (collectionRows) void updateCollection(collection, region, activeProfile);
 
     if (builder) {
         updateBuilder(collection);
@@ -203,12 +258,21 @@ function applyCachedProfile() {
         showStatus('Your Google Drive saves could not load. Try signing in again.', true);
     });
 }
-if (profile) applyCachedProfile();
+if (profile) {
+    storeProfile(profile);
+    applyCachedProfile();
+}
 window.addEventListener('pageshow', event => {
     if (!event.persisted) return;
     const restored = restoreProfile();
     if (profile?.expiresAt === restored?.expiresAt) return;
     profile = restored;
+    refreshButton();
+    applyCachedProfile();
+});
+window.addEventListener('storage', event => {
+    if (event.key !== storageKey || busy) return;
+    profile = restoreProfile();
     refreshButton();
     applyCachedProfile();
 });
