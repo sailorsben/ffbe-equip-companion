@@ -208,6 +208,8 @@ def adapt_runtime(stage):
     source = replace_once(source, '        startPage();', '''        startPage();
         window.companionPageStarted = true;
         document.dispatchEvent(new Event("companion-page-started"));''')
+    source = replace_once(source, '"https://www.ffbeequipnext.com/espers.html?server="',
+                          'window.location.origin + "/espers.html?server="')
     common.write_text(source, encoding="utf-8")
 
     builder = stage / "builder.js"

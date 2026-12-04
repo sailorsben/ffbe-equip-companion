@@ -125,7 +125,7 @@ async function applyProfile(notify = false) {
     ]);
     if (profile !== activeProfile) return;
     const collection = hasSaves ? normalizeLegacyProfile(saves, { items, unitCatalog }) : null;
-    if (location.pathname === '/espers.html' && location.hash) {
+    if (location.pathname === '/espers.html' && window.linkMode) {
         if (profile) showStatus('Viewing a shared Esper build.');
         return;
     }
