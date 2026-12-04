@@ -14,6 +14,10 @@
     background-image: url('/art-sakura.webp');
 }
 
+#header.headerJake .bannerPicturePerson {
+    background-image: url('/art-jake.webp');
+}
+
 #header.headerMogChocobo .bannerPicturePerson {
     background-image: url('/art-moogle-chocobo.webp');
 }
