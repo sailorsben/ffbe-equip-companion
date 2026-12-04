@@ -18,6 +18,24 @@
     background-image: url('/art-jake.webp');
 }
 
+#header.headerNichol .bannerPicturePerson {
+    background-image: url('/art-nichol.webp');
+    background-size: 210px auto;
+    background-position: left 4px;
+}
+
+@media (max-width: 991px) {
+    #header.headerNichol .bannerPicturePerson {
+        background-size: 170px auto;
+    }
+}
+
+@media (max-width: 768px) {
+    #header.headerNichol .bannerPicturePerson {
+        background-size: 150px auto;
+    }
+}
+
 #header.headerMogChocobo .bannerPicturePerson {
     background-image: url('/art-moogle-chocobo.webp');
 }
